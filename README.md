@@ -13,3 +13,15 @@ Plugin de Minecraft con un bot de Discord integrado para aplicar sanciones de Li
 3. Inicia el servidor y prueba `/testembed` en Discord.
 
 El `config.yml` de este repositorio es la plantilla. Nunca subas uno con el token real.
+
+## Banear y mutear
+`/ban` y `/mute` piden un **modo**:
+- **📋 Template**: eliges un template de LiteBans, que decide la duración.
+- **✏️ Personalizada**: razón libre y `duracion` (`1d`, `12h`, `30m`). Sin duración es permanente.
+
+## Actualizar desde la 1.0
+- `/bancustom` y `/mutecustom` ya no existen. Los roles de `permisos.ban` y `permisos.mute` pueden usar ambos modos.
+- El embed se configura ahora en `embed-sancion`; la sección `embed` antigua se ignora.
+
+## Compilar
+`mvn package` (Java 17+) genera `target/DiscordSanciones.jar`.

@@ -16,7 +16,7 @@ discord:
 # Ajustes de cómo se ejecutan los comandos de LiteBans.
 # ----------------------------------------------------------
 litebans:
-  # Valor POR DEFECTO para /ban y /bancustom cuando NO se elige la opción "ip"
+  # Valor POR DEFECTO para /ban cuando NO se elige la opción "ip"
   # en Discord. Cada comando trae ahora un booleano "ip" que puede sobrescribir esto:
   #   ip = true  (o comando-ban "banip") -> banea la cuenta + la IP.
   #   ip = false (o comando-ban "ban")   -> banea solo la cuenta. Es lo MÁS fiable
@@ -47,18 +47,13 @@ permisos:
   extra-admin-roles:
     - "ID_ROL_ADMIN"
 
+  # /ban y /mute incluyen los dos modos: con template y personalizada.
   ban:
-    - "ID_ROL_QUE_PUEDE_BANEAR"
-  # bancustom: ban personalizado sin template (permanente o duración a medida).
-  bancustom:
     - "ID_ROL_QUE_PUEDE_BANEAR"
   unban:
     - "ID_ROL_QUE_PUEDE_BANEAR"
 
   mute:
-    - "ID_ROL_QUE_PUEDE_MUTEAR"
-  # mutecustom: mute personalizado sin template (permanente o duración a medida).
-  mutecustom:
     - "ID_ROL_QUE_PUEDE_MUTEAR"
   unmute:
     - "ID_ROL_QUE_PUEDE_MUTEAR"
@@ -81,37 +76,64 @@ permisos:
 
 # ----------------------------------------------------------
 # Embed que se envía al canal de logs cada vez que se aplica
-# una sanción. Placeholders disponibles:
+# una sanción. Pruébalo con /testembed. Placeholders:
+#   %emoji%     -> emoji del tipo de sanción (ver "tipos")
+#   %type%      -> nombre del tipo de sanción (ver "tipos")
 #   %player%    -> jugador sancionado
-#   %type%      -> tipo de sanción (Ban, Mute, Warn, Kick...)
-#   %duration%  -> duración (o "Permanente" si no aplica)
+#   %duration%  -> duración ("Permanente" si no expira)
+#   %expires%   -> fecha de expiración con cuenta regresiva
 #   %reason%    -> razón dada
+#   %mode%      -> "Template" o "Personalizada"
 #   %staff%     -> nombre del usuario de Discord que ejecutó el comando
 #   %staff_mention% -> mención del usuario de Discord
 # ----------------------------------------------------------
-embed:
-  color: "#E74C3C"
-  title: "⚖️ Nueva sanción aplicada"
-  description: |
-    **Jugador:** %player%
-    **Sanción:** %type%
-    **Duración:** %duration%
-    **Razón:** %reason%
-    **Staff:** %staff_mention%
-  footer-text: "Sistema de sanciones · LiteBans"
-  footer-icon-url: ""
-  thumbnail-url: ""
-  show-timestamp: true
+embed-sancion:
+  titulo: "%emoji% %type%"
+  descripcion: "### `%player%`"
+  # Imagen de la esquina: la cabeza del jugador. También se usa en /history,
+  # /checkban y /checkmute. Déjalo vacío para no mostrarla.
+  miniatura-url: "https://mc-heads.net/avatar/%player%/128"
+  pie: "Sistema de sanciones"
+  pie-icono-url: ""
+  mostrar-fecha: true
 
-  # Colores distintos según el tipo de sanción (opcional).
-  # Si se omite alguno, se usa el "color" general de arriba.
-  colores-por-tipo:
-    ban: "#E74C3C"
-    bancustom: "#C0392B"
-    unban: "#2ECC71"
-    mute: "#3498DB"
-    mutecustom: "#2980B9"
-    unmute: "#2ECC71"
+  # Campos del embed, en orden. Con "en-linea: true" se agrupan hasta 3 por fila.
+  # Si un campo no tiene dato (p. ej. la duración de un unban), no se muestra.
+  campos:
+    - nombre: "📝 Razón"
+      valor: ">>> %reason%"
+      en-linea: false
+    - nombre: "⏳ Duración"
+      valor: "%duration%"
+      en-linea: true
+    - nombre: "📅 Expira"
+      valor: "%expires%"
+      en-linea: true
+    - nombre: "📋 Modo"
+      valor: "%mode%"
+      en-linea: true
+    - nombre: "🛡️ Staff"
+      valor: "%staff_mention%"
+      en-linea: false
+
+  # Nombre, emoji y color de cada tipo de sanción.
+  tipos:
+    ban:
+      nombre: "Jugador baneado"
+      emoji: "🔨"
+      color: "#E74C3C"
+    mute:
+      nombre: "Jugador muteado"
+      emoji: "🔇"
+      color: "#F39C12"
+    unban:
+      nombre: "Ban retirado"
+      emoji: "🔓"
+      color: "#2ECC71"
+    unmute:
+      nombre: "Mute retirado"
+      emoji: "🔊"
+      color: "#2ECC71"
 
 # ----------------------------------------------------------
 # Embed del comando /history (totalmente configurable).
@@ -150,6 +172,8 @@ mensajes:
   sin-permiso: "❌ No tienes permiso para usar este comando."
   canal-incorrecto: "❌ Este comando solo puede usarse en el canal designado."
   exito: "✅ Sanción aplicada correctamente."
+  template-con-duracion: "❌ Los templates ya definen su duración. Para elegirla tú, usa el modo **Personalizada**."
+  template-inexistente: "❌ Ese template no existe. Elige uno de la lista o usa el modo **Personalizada** para una razón libre."
 
 # ----------------------------------------------------------
 # Razones sugeridas para el autocompletado de /unban y /unmute.
