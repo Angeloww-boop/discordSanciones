@@ -1,0 +1,170 @@
+# ==========================================================
+#  DiscordSanciones - configuración
+# ==========================================================
+
+discord:
+  # Token del bot (Discord Developer Portal -> Bot -> Token)
+  token: "TU_TOKEN_AQUI"
+  # ID del servidor de Discord donde se registrarán los comandos
+  guild-id: "ID_DE_TU_SERVIDOR"
+  # Único canal donde el bot aceptará los comandos de sanción
+  command-channel-id: "ID_DEL_CANAL_DE_SANCIONES"
+  # Canal donde se publica el embed de cada sanción aplicada (puede ser el mismo)
+  log-channel-id: "ID_DEL_CANAL_DE_LOGS"
+
+# ----------------------------------------------------------
+# Ajustes de cómo se ejecutan los comandos de LiteBans.
+# ----------------------------------------------------------
+litebans:
+  # Valor POR DEFECTO para /ban y /bancustom cuando NO se elige la opción "ip"
+  # en Discord. Cada comando trae ahora un booleano "ip" que puede sobrescribir esto:
+  #   ip = true  (o comando-ban "banip") -> banea la cuenta + la IP.
+  #   ip = false (o comando-ban "ban")   -> banea solo la cuenta. Es lo MÁS fiable
+  #        con templates; si igual quieres banear la IP, activa `ipban: true` dentro
+  #        de cada template en el templates.yml de LiteBans.
+  comando-ban: "banip"
+
+  # Ruta al templates.yml de LiteBans. El plugin lo lee para llenar el
+  # autocompletado de Discord con los templates que REALMENTE existen, así no
+  # tienes que mantener la lista "razones" de abajo a mano.
+  # Déjalo vacío para autodetectar plugins/LiteBans/templates.yml (lo normal).
+  # Solo cámbialo si tu carpeta de LiteBans está en otra ruta.
+  templates-file: ""
+
+# ----------------------------------------------------------
+# Roles con permiso para usar cada comando.
+#
+# IMPORTANTE: los textos como "ID_ROL_QUE_PUEDE_BANEAR" o
+# "ID_ROL_AL_QUE_DAR_ESTE_PERMISO" son solo EJEMPLOS. Reemplázalos por
+# el ID real del rol de Discord que quieras autorizar (clic derecho al
+# rol -> Copiar ID; necesitas el modo desarrollador activado en Discord).
+#
+# Un comando puede tener varios roles: agrega más líneas con "- ".
+# Si un usuario tiene un rol de "extra-admin-roles", puede usar TODOS
+# los comandos sin importar estas listas.
+# ----------------------------------------------------------
+permisos:
+  extra-admin-roles:
+    - "ID_ROL_ADMIN"
+
+  ban:
+    - "ID_ROL_QUE_PUEDE_BANEAR"
+  # bancustom: ban personalizado sin template (permanente o duración a medida).
+  bancustom:
+    - "ID_ROL_QUE_PUEDE_BANEAR"
+  unban:
+    - "ID_ROL_QUE_PUEDE_BANEAR"
+
+  mute:
+    - "ID_ROL_QUE_PUEDE_MUTEAR"
+  # mutecustom: mute personalizado sin template (permanente o duración a medida).
+  mutecustom:
+    - "ID_ROL_QUE_PUEDE_MUTEAR"
+  unmute:
+    - "ID_ROL_QUE_PUEDE_MUTEAR"
+
+  # Quién puede consultar el ban/mute activo de un jugador.
+  checkban:
+    - "ID_ROL_AL_QUE_DAR_ESTE_PERMISO"
+  checkmute:
+    - "ID_ROL_AL_QUE_DAR_ESTE_PERMISO"
+
+  # Quién puede ver el historial de sanciones con /history.
+  history:
+    - "ID_ROL_AL_QUE_DAR_ESTE_PERMISO"
+
+  # Quién puede usar /testembed para previsualizar el embed sin aplicar
+  # una sanción real. Si lo dejas vacío, solo podrán usarlo los roles
+  # listados en "extra-admin-roles" de arriba.
+  testembed:
+    - "ID_ROL_QUE_PUEDE_PROBAR_EMBEDS"
+
+# ----------------------------------------------------------
+# Embed que se envía al canal de logs cada vez que se aplica
+# una sanción. Placeholders disponibles:
+#   %player%    -> jugador sancionado
+#   %type%      -> tipo de sanción (Ban, Mute, Warn, Kick...)
+#   %duration%  -> duración (o "Permanente" si no aplica)
+#   %reason%    -> razón dada
+#   %staff%     -> nombre del usuario de Discord que ejecutó el comando
+#   %staff_mention% -> mención del usuario de Discord
+# ----------------------------------------------------------
+embed:
+  color: "#E74C3C"
+  title: "⚖️ Nueva sanción aplicada"
+  description: |
+    **Jugador:** %player%
+    **Sanción:** %type%
+    **Duración:** %duration%
+    **Razón:** %reason%
+    **Staff:** %staff_mention%
+  footer-text: "Sistema de sanciones · LiteBans"
+  footer-icon-url: ""
+  thumbnail-url: ""
+  show-timestamp: true
+
+  # Colores distintos según el tipo de sanción (opcional).
+  # Si se omite alguno, se usa el "color" general de arriba.
+  colores-por-tipo:
+    ban: "#E74C3C"
+    bancustom: "#C0392B"
+    unban: "#2ECC71"
+    mute: "#3498DB"
+    mutecustom: "#2980B9"
+    unmute: "#2ECC71"
+
+# ----------------------------------------------------------
+# Embed del comando /history (totalmente configurable).
+# Placeholders del título y de "empty":  %player%
+# Placeholders del footer:               %page%  %pages%  %total%
+# Placeholders de cada línea:            %emoji% %type% %reason% %duration% %staff% %date% %status%
+# Placeholders del estado "removed":     %removed_by%  %removed_reason%
+# ----------------------------------------------------------
+embed-history:
+  title: "📋 Historial de sanciones · %player%"
+  color: "#E67E22"
+  # Texto de cada sanción en la lista (puede ser multilínea):
+  line: |-
+    %emoji% **%type%** · %reason%
+    └ %duration% · por %staff% · %date% · %status%
+  footer: "Página %page%/%pages% · %total% sanción(es) en total"
+  # Mensaje cuando el jugador no tiene sanciones:
+  empty: "✅ Este jugador no tiene sanciones registradas."
+  empty-color: "#2ECC71"
+  # Formato de fecha (patrón Java SimpleDateFormat):
+  date-format: "dd/MM/yyyy HH:mm"
+  show-timestamp: true
+  # Emoji por tipo de sanción:
+  emojis:
+    ban: "🔨"
+    mute: "🔇"
+    warn: "⚠️"
+    kick: "👢"
+  # Texto del estado de cada sanción:
+  status:
+    active: "🟢 Activa"
+    expired: "⌛ Expirada"
+    removed: "❌ Removida por %removed_by%"
+
+mensajes:
+  sin-permiso: "❌ No tienes permiso para usar este comando."
+  canal-incorrecto: "❌ Este comando solo puede usarse en el canal designado."
+  exito: "✅ Sanción aplicada correctamente."
+
+# ----------------------------------------------------------
+# Razones sugeridas para el autocompletado de /unban y /unmute.
+#
+# NOTA: /ban y /mute ya NO necesitan lista aquí: el plugin lee esos templates
+# directamente del templates.yml de LiteBans (ver "litebans.templates-file"
+# arriba) y con eso llena el autocompletado, siempre sincronizado. unban/unmute
+# NO usan templates, así que sus sugerencias sí salen de acá. El staff siempre
+# puede escribir una razón que no esté listada.
+# ----------------------------------------------------------
+razones:
+  unban:
+    - "Cumplió el tiempo de sanción"
+    - "Apelación aceptada"
+
+  unmute:
+    - "Cumplió el tiempo de sanción"
+    - "Apelación aceptada"
