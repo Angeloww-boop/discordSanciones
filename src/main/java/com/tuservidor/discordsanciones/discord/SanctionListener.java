@@ -30,7 +30,6 @@ import org.bukkit.configuration.ConfigurationSection;
 public class SanctionListener extends ListenerAdapter {
    static final String MODO_TEMPLATE = "template";
    static final String MODO_PERSONALIZADA = "personalizada";
-   private static final int HISTORY_POR_PAGINA = 10;
    private static final int HISTORY_MAX = 100;
    private final DiscordSanctionsPlugin plugin;
    private final EmbedFactory embedFactory;
@@ -324,7 +323,7 @@ public class SanctionListener extends ListenerAdapter {
                Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> {
                   try {
                      List<HistoryService.Registro> registros = this.historyService.obtenerHistorial(jugador, this.candidatosUuid(jugador), 100);
-                     MessageEmbed embed = this.embedFactory.buildHistoryEmbed(jugador, registros, 0, 10);
+                     MessageEmbed embed = this.embedFactory.buildHistoryEmbed(jugador, registros, 0);
                      List<ActionRow> filas = this.botonesHistorial(jugador, 0, registros.size());
                      WebhookMessageCreateAction<Message> accion = event.getHook().sendMessageEmbeds(embed);
                      if (!filas.isEmpty()) {
@@ -347,7 +346,7 @@ public class SanctionListener extends ListenerAdapter {
    }
 
    private List<ActionRow> botonesHistorial(String jugador, int pagina, int total) {
-      int paginas = (int)Math.ceil((double)total / 10.0);
+      int paginas = (int)Math.ceil((double)total / this.embedFactory.historialPorPagina());
       if (paginas <= 1) {
          return List.of();
       } else {
@@ -369,9 +368,9 @@ public class SanctionListener extends ListenerAdapter {
             Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> {
                try {
                   List<HistoryService.Registro> registros = this.historyService.obtenerHistorial(jugador, this.candidatosUuid(jugador), 100);
-                  int paginas = Math.max(1, (int)Math.ceil((double)registros.size() / 10.0));
+                  int paginas = Math.max(1, (int)Math.ceil((double)registros.size() / this.embedFactory.historialPorPagina()));
                   int pagina = Math.max(0, Math.min(paginaPedida, paginas - 1));
-                  MessageEmbed embed = this.embedFactory.buildHistoryEmbed(jugador, registros, pagina, 10);
+                  MessageEmbed embed = this.embedFactory.buildHistoryEmbed(jugador, registros, pagina);
                   List<ActionRow> filas = this.botonesHistorial(jugador, pagina, registros.size());
                   event.getHook().editOriginalEmbeds(embed).setComponents(filas).queue();
                } catch (Exception e) {

@@ -6,7 +6,6 @@ import net.dv8tion.jda.api.entities.MessageEmbed;
 import java.awt.Color;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -14,10 +13,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import litebans.api.Entry;
-import org.bukkit.configuration.ConfigurationSection;
 
 public class EmbedFactory {
    private static final String SANCION = "embed-sancion.";
+   private static final String HISTORIAL = "embed-historial.";
    private final DiscordSanctionsPlugin plugin;
 
    public EmbedFactory(DiscordSanctionsPlugin plugin) {
@@ -103,53 +102,116 @@ public class EmbedFactory {
       }
    }
 
-   public MessageEmbed buildHistoryEmbed(String jugador, List<HistoryService.Registro> registros, int pagina, int porPagina) {
-      ConfigurationSection cfg = this.plugin.getConfig().getConfigurationSection("embed-history");
-      EmbedBuilder builder = new EmbedBuilder();
-      String title = this.cfgStr(cfg, "title", "📋 Historial de sanciones · %player%");
-      builder.setTitle(title.replace("%player%", jugador));
-      this.ponerMiniatura(builder, jugador);
-      if (registros != null && !registros.isEmpty()) {
-         int total = registros.size();
-         int totalPaginas = Math.max(1, (int)Math.ceil((double)total / (double)porPagina));
-         int p = Math.max(0, Math.min(pagina, totalPaginas - 1));
-         int desde = p * porPagina;
-         int hasta = Math.min(desde + porPagina, total);
-         SimpleDateFormat fmt = new SimpleDateFormat(this.cfgStr(cfg, "date-format", "dd/MM/yyyy HH:mm"));
-         String lineFmt = this.cfgStr(cfg, "line", "%emoji% **%type%** · %reason%\n└ %duration% · por %staff% · %date% · %status%");
-         StringBuilder sb = new StringBuilder();
-
-         for (int i = desde; i < hasta; i++) {
-            sb.append(this.formatearRegistro(registros.get(i), fmt, lineFmt, cfg).trim()).append("\n\n");
-         }
-
-         builder.setDescription(sb.toString().trim());
-         builder.setColor(this.decodeColor(this.cfgStr(cfg, "color", "#E67E22"), "#E67E22"));
-         builder.setFooter(
-            this.cfgStr(cfg, "footer", "Página %page%/%pages% · %total% sanción(es) en total")
-               .replace("%page%", String.valueOf(p + 1))
-               .replace("%pages%", String.valueOf(totalPaginas))
-               .replace("%total%", String.valueOf(total))
-         );
-         if (cfg == null || cfg.getBoolean("show-timestamp", true)) {
-            builder.setTimestamp(Instant.now());
-         }
-
-         return builder.build();
-      } else {
-         builder.setDescription(this.cfgStr(cfg, "empty", "✅ Este jugador no tiene sanciones registradas.").replace("%player%", jugador));
-         builder.setColor(this.decodeColor(this.cfgStr(cfg, "empty-color", "#2ECC71"), "#2ECC71"));
-         return builder.build();
-      }
+   /** Sanciones por página de /history (sección "embed-historial"), entre 1 y 10. */
+   public int historialPorPagina() {
+      return Math.max(1, Math.min(10, this.plugin.getConfig().getInt(HISTORIAL + "por-pagina")));
    }
 
-   private String cfgStr(ConfigurationSection cfg, String path, String fallback) {
-      if (cfg == null) {
-         return fallback;
-      } else {
-         String v = cfg.getString(path);
-         return v == null ? fallback : v;
+   public MessageEmbed buildHistoryEmbed(String jugador, List<HistoryService.Registro> registros, int pagina) {
+      EmbedBuilder builder = new EmbedBuilder();
+      builder.setTitle(this.historialCfg("titulo").replace("%player%", jugador));
+      this.ponerMiniatura(builder, jugador);
+      if (this.plugin.getConfig().getBoolean(HISTORIAL + "mostrar-fecha")) {
+         builder.setTimestamp(Instant.now());
       }
+
+      if (registros == null || registros.isEmpty()) {
+         builder.setDescription(this.historialCfg("vacio").replace("%player%", jugador));
+         builder.setColor(this.decodeColor(this.historialCfg("colores.limpio"), "#2ECC71"));
+         return builder.build();
+      }
+
+      int porPagina = this.historialPorPagina();
+      int total = registros.size();
+      int totalPaginas = (total + porPagina - 1) / porPagina;
+      int p = Math.max(0, Math.min(pagina, totalPaginas - 1));
+      boolean algunaActiva = registros.stream().anyMatch(this::estaActiva);
+
+      builder.setDescription(this.historialCfg("descripcion").replace("%summary%", this.resumen(registros)).replace("%player%", jugador));
+      builder.setColor(
+         algunaActiva
+            ? this.decodeColor(this.historialCfg("colores.con-activa"), "#E74C3C")
+            : this.decodeColor(this.historialCfg("colores.sin-activa"), "#F39C12")
+      );
+      for (HistoryService.Registro r : registros.subList(p * porPagina, Math.min((p + 1) * porPagina, total))) {
+         Map<String, String> valores = this.valoresDe(r);
+         builder.addField(
+            this.recortar(this.reemplazar(this.historialCfg("sancion.nombre"), valores), MessageEmbed.TITLE_MAX_LENGTH),
+            this.recortar(this.reemplazar(this.historialCfg("sancion.valor"), valores), 500),
+            false
+         );
+      }
+
+      builder.setFooter(
+         this.historialCfg("pie")
+            .replace("%page%", String.valueOf(p + 1))
+            .replace("%pages%", String.valueOf(totalPaginas))
+            .replace("%total%", String.valueOf(total))
+      );
+      return builder.build();
+   }
+
+   private String historialCfg(String ruta) {
+      String v = this.plugin.getConfig().getString(HISTORIAL + ruta);
+      return v == null ? "" : v;
+   }
+
+   /** Recuento por tipo, omitiendo los tipos sin sanciones. */
+   private String resumen(List<HistoryService.Registro> registros) {
+      StringBuilder sb = new StringBuilder();
+      for (String tipo : List.of("ban", "mute", "warn", "kick")) {
+         long cuantas = registros.stream().filter(r -> tipo.equals(r.tipo)).count();
+         if (cuantas > 0L) {
+            sb.append(sb.length() == 0 ? "" : this.historialCfg("resumen-separador"));
+            sb.append(
+               this.historialCfg("resumen")
+                  .replace("%emoji%", this.historialCfg("tipos." + tipo + ".emoji"))
+                  .replace("%count%", String.valueOf(cuantas))
+                  .replace("%type%", this.historialCfg("tipos." + tipo + (cuantas == 1L ? ".nombre" : ".plural")))
+            );
+         }
+      }
+
+      return sb.toString();
+   }
+
+   private boolean estaActiva(HistoryService.Registro r) {
+      // LiteBans puede tardar en desmarcar una sanción vencida, así que también se mira la fecha.
+      return !"kick".equals(r.tipo) && r.active && (r.until <= 0L || r.until > System.currentTimeMillis());
+   }
+
+   private Map<String, String> valoresDe(HistoryService.Registro r) {
+      String estado;
+      if (r.removedBy != null && !r.removedBy.isEmpty()) {
+         estado = "retirada";
+      } else if ("kick".equals(r.tipo)) {
+         estado = "kick";
+      } else {
+         estado = this.estaActiva(r) ? "activa" : "expirada";
+      }
+
+      String duracion = "—";
+      if (!"kick".equals(r.tipo)) {
+         duracion = r.until <= 0L ? "Permanente" : this.formatearDuracion(r.until - r.time);
+      }
+
+      long segundos = r.time / 1000L;
+      Map<String, String> valores = new LinkedHashMap<>();
+      valores.put("%status%", this.historialCfg("estados." + estado));
+      valores.put("%emoji%", this.historialCfg("tipos." + r.tipo + ".emoji"));
+      valores.put("%type%", this.historialCfg("tipos." + r.tipo + ".nombre"));
+      valores.put("%duration%", duracion);
+      valores.put("%date%", "<t:" + segundos + ":d>");
+      valores.put("%ago%", "<t:" + segundos + ":R>");
+      valores.put("%removed_by%", r.removedBy == null ? "" : r.removedBy);
+      valores.put("%removed_reason%", this.recortar(this.oPorDefecto(r.removedReason, "sin razón"), 100));
+      valores.put("%staff%", this.oPorDefecto(r.staff, "Desconocido"));
+      valores.put("%reason%", this.recortar(this.oPorDefecto(r.reason, "Sin razón"), 200));
+      return valores;
+   }
+
+   private String oPorDefecto(String valor, String porDefecto) {
+      return valor == null || valor.isEmpty() ? porDefecto : valor;
    }
 
    private Color decodeColor(String hex, String fallback) {
@@ -189,54 +251,6 @@ public class EmbedFactory {
 
          builder.setTimestamp(Instant.now());
          return builder.build();
-      }
-   }
-
-   private String formatearRegistro(HistoryService.Registro r, SimpleDateFormat fmt, String lineFmt, ConfigurationSection cfg) {
-      String tipoUpper = r.tipo == null ? "?" : r.tipo.toUpperCase(Locale.ROOT);
-      String razon = r.reason != null && !r.reason.isEmpty() ? r.reason : "Sin razón";
-      String staff = r.staff != null && !r.staff.isEmpty() ? r.staff : "Desconocido";
-      String fecha = fmt.format(new Date(r.time));
-      String duracion;
-      if ("kick".equals(r.tipo)) {
-         duracion = "—";
-      } else if (r.until < 0L) {
-         duracion = "Permanente";
-      } else {
-         duracion = this.formatearDuracion(r.until - r.time);
-      }
-
-      return lineFmt.replace("%emoji%", this.emojiDe(r.tipo, cfg))
-         .replace("%type%", tipoUpper)
-         .replace("%reason%", razon)
-         .replace("%duration%", duracion)
-         .replace("%staff%", staff)
-         .replace("%date%", fecha)
-         .replace("%status%", this.estadoDe(r, cfg));
-   }
-
-   private String emojiDe(String tipo, ConfigurationSection cfg) {
-      String def = switch (tipo == null ? "" : tipo) {
-         case "ban" -> "🔨";
-         case "mute" -> "🔇";
-         case "warn" -> "⚠️";
-         case "kick" -> "👢";
-         default -> "•";
-      };
-      ConfigurationSection emojis = cfg == null ? null : cfg.getConfigurationSection("emojis");
-      return emojis != null && tipo != null ? emojis.getString(tipo, def) : def;
-   }
-
-   private String estadoDe(HistoryService.Registro r, ConfigurationSection cfg) {
-      ConfigurationSection st = cfg == null ? null : cfg.getConfigurationSection("status");
-      if (r.removedBy != null && !r.removedBy.isEmpty()) {
-         String plantilla = st == null ? "❌ Removida por %removed_by%" : st.getString("removed", "❌ Removida por %removed_by%");
-         String razonRetiro = r.removedReason != null && !r.removedReason.isEmpty() ? r.removedReason : "sin razón";
-         return plantilla.replace("%removed_by%", r.removedBy).replace("%removed_reason%", razonRetiro);
-      } else if (r.active) {
-         return st == null ? "🟢 Activa" : st.getString("active", "🟢 Activa");
-      } else {
-         return st == null ? "⌛ Expirada" : st.getString("expired", "⌛ Expirada");
       }
    }
 

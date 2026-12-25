@@ -136,37 +136,66 @@ embed-sancion:
       color: "#2ECC71"
 
 # ----------------------------------------------------------
-# Embed del comando /history (totalmente configurable).
-# Placeholders del título y de "empty":  %player%
-# Placeholders del footer:               %page%  %pages%  %total%
-# Placeholders de cada línea:            %emoji% %type% %reason% %duration% %staff% %date% %status%
-# Placeholders del estado "removed":     %removed_by%  %removed_reason%
+# Embed del comando /history. Placeholders:
+#   titulo, descripcion y vacio:  %player%   (descripcion también: %summary%)
+#   resumen:                      %emoji% %count% %type%
+#   sancion:                      %emoji% %type% %status% %reason% %duration% %staff%
+#                                 %date% (fecha)  %ago% ("hace 3 días")
+#   estados.retirada:             %removed_by% %removed_reason%
+#   pie:                          %page% %pages% %total%
 # ----------------------------------------------------------
-embed-history:
-  title: "📋 Historial de sanciones · %player%"
-  color: "#E67E22"
-  # Texto de cada sanción en la lista (puede ser multilínea):
-  line: |-
-    %emoji% **%type%** · %reason%
-    └ %duration% · por %staff% · %date% · %status%
-  footer: "Página %page%/%pages% · %total% sanción(es) en total"
-  # Mensaje cuando el jugador no tiene sanciones:
-  empty: "✅ Este jugador no tiene sanciones registradas."
-  empty-color: "#2ECC71"
-  # Formato de fecha (patrón Java SimpleDateFormat):
-  date-format: "dd/MM/yyyy HH:mm"
-  show-timestamp: true
-  # Emoji por tipo de sanción:
-  emojis:
-    ban: "🔨"
-    mute: "🔇"
-    warn: "⚠️"
-    kick: "👢"
-  # Texto del estado de cada sanción:
-  status:
-    active: "🟢 Activa"
-    expired: "⌛ Expirada"
-    removed: "❌ Removida por %removed_by%"
+embed-historial:
+  titulo: "📋 Historial de sanciones"
+  descripcion: |-
+    ### `%player%`
+    %summary%
+  # Recuento por tipo que sustituye a %summary%.
+  resumen: "%emoji% **%count%** %type%"
+  resumen-separador: "  ·  "
+  vacio: |-
+    ### `%player%`
+    ✅ Este jugador no tiene sanciones registradas.
+  pie: "Página %page% de %pages% · %total% en total"
+  mostrar-fecha: true
+  # Sanciones por página (de 1 a 10).
+  por-pagina: 5
+
+  # Cómo se muestra cada sanción.
+  sancion:
+    nombre: "%emoji% %type%  ·  %status%"
+    valor: |-
+      > **%reason%**
+      > ⏳ %duration%  ·  🛡️ %staff%  ·  📅 %ago%
+
+  # Color de la barra lateral según la situación del jugador.
+  colores:
+    con-activa: "#E74C3C"
+    sin-activa: "#F39C12"
+    limpio: "#2ECC71"
+
+  tipos:
+    ban:
+      nombre: "Ban"
+      plural: "Bans"
+      emoji: "🔨"
+    mute:
+      nombre: "Mute"
+      plural: "Mutes"
+      emoji: "🔇"
+    warn:
+      nombre: "Warn"
+      plural: "Warns"
+      emoji: "⚠️"
+    kick:
+      nombre: "Kick"
+      plural: "Kicks"
+      emoji: "👢"
+
+  estados:
+    activa: "🔴 Activa"
+    expirada: "⚪ Expirada"
+    retirada: "🟢 Retirada por %removed_by%"
+    kick: "⚪ Aplicado"
 
 mensajes:
   sin-permiso: "❌ No tienes permiso para usar este comando."

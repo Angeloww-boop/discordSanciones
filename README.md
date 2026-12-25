@@ -21,7 +21,7 @@ El `config.yml` de este repositorio es la plantilla. Nunca subas uno con el toke
 
 ## Actualizar desde la 1.0
 - `/bancustom` y `/mutecustom` ya no existen. Los roles de `permisos.ban` y `permisos.mute` pueden usar ambos modos.
-- El embed se configura ahora en `embed-sancion`; la sección `embed` antigua se ignora.
+- Los embeds se configuran ahora en `embed-sancion` y `embed-historial`; las secciones antiguas `embed` y `embed-history` se ignoran.
 
 ## Compilar
 `mvn package` (Java 17+) genera `target/DiscordSanciones.jar`.
